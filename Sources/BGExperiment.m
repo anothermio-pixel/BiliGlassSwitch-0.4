@@ -61,6 +61,7 @@ static NSDictionary *XRun(NSURL *container,NSURL *backupRoot,NSString *model,BGE
     if(operation<BGExperimentBackup || operation>BGExperimentRestore || !XModel(model))return XFail(e,@"无法识别操作或本机硬件标识，未写入。");
     NSData *current=XRead(container,XPath,e);if(!current)return nil;
     NSMutableDictionary *doc=nil,*prefs=XParse(current,&doc,e);if(!prefs)return nil;
+    NSData *originalDocument=[NSJSONSerialization dataWithJSONObject:doc options:NSJSONWritingSortedKeys error:e];if(!originalDocument)return nil;
     NSString *identity=XHash([container.lastPathComponent dataUsingEncoding:NSUTF8StringEncoding]);
     NSURL *folder=[backupRoot URLByAppendingPathComponent:identity isDirectory:YES];
     NSString *relative=[identity stringByAppendingPathComponent:@"initial.plist"];
@@ -122,6 +123,10 @@ static NSDictionary *XRun(NSURL *container,NSURL *backupRoot,NSString *model,BGE
         }
     }
     NSData *json=[NSJSONSerialization dataWithJSONObject:doc options:NSJSONWritingSortedKeys error:e];if(!json)return nil;
+    if([json isEqual:originalDocument]){
+        if(![XRead(container,XPath,e) isEqual:current])return XFail(e,@"幂等核对期间文件发生变化，未提交状态。");
+        return XResult(@"受管节点已是目标状态；保留磁盘原始字节。",NO);
+    }
     prefs[@"prod_data"]=[[NSString alloc] initWithData:json encoding:NSUTF8StringEncoding];
     NSData *next=[NSPropertyListSerialization dataWithPropertyList:prefs format:NSPropertyListBinaryFormat_v1_0 options:0 error:e];if(!next || next.length>4*1024*1024)return XFail(e,@"生成配置超出实验范围，未写入。");
     NSMutableDictionary *checked=nil;if(!XParse(next,&checked,e)||!XSame(checked,doc))return XFail(e,@"生成配置校验未通过，未写入。");
