@@ -1,0 +1,46 @@
+name: BiliGlassSwitch 0.4 acceptance
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  acceptance:
+    runs-on: macos-15-intel
+    timeout-minutes: 25
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Synthetic macOS regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build dist
+          xcrun clang -fobjc-arc -fblocks -framework Foundation -I Sources Sources/BGExperiment.m Tests/LegacyExperimentTests.m -o build/legacy-tests
+          build/legacy-tests "$(mktemp -d)" | tee dist/macos-legacy.log
+          xcrun clang -DBG_TESTING -fobjc-arc -fblocks -framework Foundation -framework Security -I Sources Sources/BGExperiment.m Sources/BGStorage.m Tests/TransactionTests.m -o build/transaction-tests
+          build/transaction-tests "$(mktemp -d)" | tee dist/macos-transaction.log
+      - name: Build unsigned arm64 iPhone app
+        shell: bash
+        run: |
+          set -euo pipefail
+          command -v xcodegen >/dev/null || brew install xcodegen
+          xcodegen generate
+          xcodebuild -project BiliGlass.xcodeproj -scheme BiliGlass -sdk iphoneos -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build/ios ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build > dist/xcodebuild.log 2>&1
+          mkdir -p build/package/Payload
+          cp -R build/ios/Build/Products/Release-iphoneos/BiliGlass.app build/package/Payload/
+          APP=build/package/Payload/BiliGlass.app
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$APP/Info.plist")" = 0.4.0
+          test "$(lipo -archs "$APP/BiliGlass")" = arm64
+          if codesign -dv "$APP" 2>dist/signature.log; then echo 'Unexpected signature'; exit 1; fi
+          grep -q 'not signed at all' dist/signature.log
+          test ! -e "$APP/_CodeSignature"
+          (cd build/package && zip -qry ../../dist/BiliGlassSwitch-0.4.0-unsigned.ipa Payload)
+          shasum -a 256 dist/BiliGlassSwitch-0.4.0-unsigned.ipa | tee dist/ipa-sha256.txt
+          lipo -archs "$APP/BiliGlass" | tee dist/architectures.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: BiliGlassSwitch-0.4.0-acceptance
+          path: dist/

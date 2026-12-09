@@ -1,2 +1,11 @@
-# BiliGlassSwitch-0.4
-Imported-file configuration experiments; synthetic regression; no cross-sandbox access
+# BiliGlassSwitch 0.4.0（待验收）
+
+基于 0.3.0 配置实验逻辑，改为系统文件选择器导入的本地项目。仅编辑工具自己的工作副本，不包含跨沙盒访问链。
+
+兼容模式保留首次基线机型名单并追加本机型号，将 DD 节点写为 JSON 字符串 `"false"`。优化模式因缺少独立布局恢复键证据而禁用。恢复按当前项目首次基线合并两个受管节点，保留其他配置。
+
+每次导入建立独立项目 ID；旧项目在备份页保留。当前没有经过验证的安装身份导出格式，也没有旧私有容器备份迁移 UI。导出不表示目标应用实际加载。
+
+通过 XcodeGen 生成项目，构建流程见 `.github/workflows/build.yml`。测试只使用临时目录和合成 plist。首次私有仓库 CI 因账户计费限制未启动，尚未取得 macOS 测试或 IPA 验收结果。
+
+本地审计与未完成项见 `Research/Acceptance-0.4.md`；研究数据不进入公开 CI 仓库。该源码在完成实际回归前不作为验收通过的发行版。
