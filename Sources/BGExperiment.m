@@ -181,8 +181,9 @@ NSDictionary *BGRunExperiment(NSURL *container,NSURL *backupRoot,NSString *model
         NSString *identity=XHash([container.lastPathComponent dataUsingEncoding:NSUTF8StringEncoding]);
         NSDictionary *state=[NSDictionary dictionaryWithContentsOfURL:[backupRoot URLByAppendingPathComponent:[identity stringByAppendingString:@".state.plist"]]];
         if([state[@"mode"] isEqual:@"restored"]){
-            if(!XRun(container,backupRoot,model,BGExperimentBackup,e))return nil;
-            NSDictionary *record=[NSDictionary dictionaryWithContentsOfURL:[[backupRoot URLByAppendingPathComponent:identity] URLByAppendingPathComponent:@"initial.plist"]];
+            NSData *saved=XRead(backupRoot,[identity stringByAppendingPathComponent:@"initial.plist"],e);if(!saved)return nil;
+            NSDictionary *record=[NSPropertyListSerialization propertyListWithData:saved options:0 format:nil error:e];
+            if(![record isKindOfClass:NSDictionary.class]||![record[@"source"] isKindOfClass:NSData.class]||![record[@"containerIdentity"] isEqual:identity]||![record[@"model"] isEqual:model]||![record[@"managedKeys"] isEqual:XKeys()]||![record[@"sourceSHA256"] isEqual:XHash(record[@"source"])])return XFail(e,@"首次基线身份或内容校验失败，回读不创建新基线。");
             NSMutableDictionary *baseline=nil,*current=nil;
             if(!XParse(record[@"source"],&baseline,e) || !XParse(XRead(container,XPath,e),&current,e))return nil;
             NSMutableArray *rows=[NSMutableArray array],*differences=[NSMutableArray array];

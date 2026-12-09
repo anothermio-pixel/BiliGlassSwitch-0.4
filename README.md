@@ -6,6 +6,6 @@
 
 每次导入建立独立项目 ID；旧项目在备份页保留。当前没有经过验证的安装身份导出格式，也没有旧私有容器备份迁移 UI。导出不表示目标应用实际加载。
 
-通过 XcodeGen 生成项目，构建流程见 `.github/workflows/build.yml`。测试只使用临时目录和合成 plist。首次私有仓库 CI 因账户计费限制未启动，尚未取得 macOS 测试或 IPA 验收结果。
+通过 XcodeGen 生成项目，构建流程见 `.github/workflows/build.yml`。测试只使用临时目录和合成 plist。公开仓库的 Actions 提供本次提交的实际回归日志、逐键回读和未签名 IPA 验收产物；请以对应提交成功的运行结果为准。
 
-本地审计与未完成项见 `Research/Acceptance-0.4.md`；研究数据不进入公开 CI 仓库。该源码在完成实际回归前不作为验收通过的发行版。
+本地审计与未完成项单独交付为 `Research/Acceptance-0.4.md`；研究数据不进入公开 CI 仓库。真机视觉结果需要另行验证。

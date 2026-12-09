@@ -20,6 +20,10 @@ int main(int argc,char **argv){@autoreleasepool{
     CHECK([NSFileManager.defaultManager contentsOfDirectoryAtURL:projects includingPropertiesForKeys:nil options:NSDirectoryEnumerationSkipsHiddenFiles error:nil].count==1);
     CHECK(BGImportExperiment(Fixture(@YES),projects,model,&e)!=nil);
     CHECK(BGRunExperiment(imported,importBackup,model,BGExperimentRestore,&e)!=nil);
+    for(NSString *path in [NSFileManager.defaultManager enumeratorAtPath:importBackup.path])if([path hasSuffix:@"initial.plist"]){
+        NSURL *initial=[importBackup URLByAppendingPathComponent:path];NSData *saved=[NSData dataWithContentsOfURL:initial];
+        CHECK([NSFileManager.defaultManager removeItemAtURL:initial error:nil]);CHECK(BGRunExperiment(imported,importBackup,model,BGExperimentVerify,&e)==nil);CHECK(![NSFileManager.defaultManager fileExistsAtPath:initial.path]);CHECK([saved writeToURL:initial atomically:YES]);break;
+    }
     BGTransactionHook=^(NSString *stage,NSURL *r){if([stage isEqual:@"beforeReadback"])[NSException raise:@"SyntheticCrash" format:@"after replacement"];
     };
     BOOL crashed=NO;@try{BGRunExperiment(imported,importBackup,model,BGExperimentApply,&e);}@catch(NSException *exception){crashed=[exception.name isEqual:@"SyntheticCrash"];}
@@ -29,8 +33,11 @@ int main(int argc,char **argv){@autoreleasepool{
         NSData *before=[NSData dataWithContentsOfURL:File(r)];CHECK(BGRunExperiment(r,backup,model,BGExperimentOptimized,&e)==nil);CHECK([[NSData dataWithContentsOfURL:File(r)] isEqual:before]);
         CHECK(BGRunExperiment(r,backup,model,BGExperimentApply,&e)!=nil);
         NSDictionary *read=BGRunExperiment(r,backup,model,BGExperimentVerify,&e);CHECK([read[@"readback"] count]==2);CHECK([read[@"readback"][1][@"raw"] isEqual:@"false"]);CHECK([read[@"readback"][1][@"type"] isEqual:@"string"]);CHECK([read[@"readback"][1][@"interpreted"] isEqual:@NO]);CHECK([read[@"readback"][0][@"interpreted"] containsObject:model]);
+        printf("COMPATIBLE_READBACK %s\n",[[[NSString alloc]initWithData:[NSJSONSerialization dataWithJSONObject:read[@"readback"] options:NSJSONWritingSortedKeys error:nil] encoding:NSUTF8StringEncoding] UTF8String]);
         NSData *applied=[NSData dataWithContentsOfURL:File(r)];CHECK(BGRunExperiment(r,backup,model,BGExperimentApply,&e)!=nil);CHECK([[NSData dataWithContentsOfURL:File(r)] isEqual:applied]);
         CHECK(BGRunExperiment(r,backup,model,BGExperimentRestore,&e)!=nil);
+        NSDictionary *restoreRead=BGRunExperiment(r,backup,model,BGExperimentVerify,&e);CHECK([restoreRead[@"differenceCount"] isEqual:@0]);
+        printf("RESTORED_READBACK %s\n",[[[NSString alloc]initWithData:[NSJSONSerialization dataWithJSONObject:restoreRead[@"readback"] options:NSJSONWritingSortedKeys error:nil] encoding:NSUTF8StringEncoding] UTF8String]);
         NSDictionary *restored=[NSPropertyListSerialization propertyListWithData:[NSData dataWithContentsOfURL:File(r)] options:0 format:nil error:nil];NSDictionary *original=[NSPropertyListSerialization propertyListWithData:before options:0 format:nil error:nil];
         CHECK([[NSJSONSerialization JSONObjectWithData:[restored[@"prod_data"] dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil] isEqual:[NSJSONSerialization JSONObjectWithData:[original[@"prod_data"] dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil]]);
         CHECK(BGRunExperiment(r,backup,model,BGExperimentApply,&e)!=nil);
